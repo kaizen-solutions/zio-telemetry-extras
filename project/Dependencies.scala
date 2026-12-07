@@ -13,13 +13,13 @@ object Dependencies {
   private object version {
     val http4s        = "0.23.38"
     val natchez       = "0.3.10"
-    val openTelemetry = "1.67.0"
+    val openTelemetry = "1.68.0"
     val smithy4s18    = "0.18.55"
     val smithy4s19    = "0.19.13"
-    val sttp4         = "4.1.0"
+    val sttp4         = "4.1.5"
     val zio           = "2.1.27"
-    val zioInterop    = "23.1.0.14"
-    val zioTelemetry  = "3.1.21"
+    val zioInterop    = "23.1.0.15"
+    val zioTelemetry  = "3.1.22"
   }
 
   object http4s {
