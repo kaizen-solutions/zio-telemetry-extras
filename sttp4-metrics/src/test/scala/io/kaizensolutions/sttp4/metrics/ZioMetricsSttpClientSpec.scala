@@ -23,8 +23,9 @@ object ZioMetricsSttpClientSpec extends ZIOSpecDefault {
   override def spec: Spec[TestEnvironment & Scope, Any] =
     suite("ZioMetricsSttpClient") {
       test("records request total, latency and active requests for a successful request") {
-        val host    = "success.example.com"
-        val client  = new ZioMetricsSttpClient(HttpClientZioBackend.stub.whenAnyRequest.thenRespondAdjust("ok"))
+        val host   = "success.example.com"
+        val client =
+          new ZioMetricsSttpClient(HttpClientZioBackend.stub.whenAnyRequest.thenRespondAdjust("ok"))
         val reqTags = requestLabels("GET", host)
 
         for {
@@ -108,9 +109,11 @@ object ZioMetricsSttpClientSpec extends ZIOSpecDefault {
             codes <- ZIO.foreach(cases) { case (_, bucket) =>
               basicRequest.put(uri"http://$host/$bucket").send(client).map(_.code)
             }
-            latencies <- ZIO.foreach(cases) { case (_, bucket) => histogram(reqTags + status(bucket)) }
-            total     <- counter(reqTags)
-            active    <- gauge(reqTags)
+            latencies <- ZIO.foreach(cases) { case (_, bucket) =>
+              histogram(reqTags + status(bucket))
+            }
+            total  <- counter(reqTags)
+            active <- gauge(reqTags)
           } yield assertTrue(
             codes == cases.map(_._1),
             latencies.forall(_.count == 1L),
@@ -119,9 +122,10 @@ object ZioMetricsSttpClientSpec extends ZIOSpecDefault {
           )
         } +
         test("records failed requests and propagates the error") {
-          val host    = "failure.example.com"
-          val boom    = new RuntimeException("boom")
-          val client  = new ZioMetricsSttpClient(HttpClientZioBackend.stub.whenAnyRequest.thenThrow(boom))
+          val host   = "failure.example.com"
+          val boom   = new RuntimeException("boom")
+          val client =
+            new ZioMetricsSttpClient(HttpClientZioBackend.stub.whenAnyRequest.thenThrow(boom))
           val reqTags = requestLabels("DELETE", host)
 
           for {
@@ -156,7 +160,8 @@ object ZioMetricsSttpClientSpec extends ZIOSpecDefault {
           )
         } +
         test("falls back to N/A when the request has no host") {
-          val client  = new ZioMetricsSttpClient(HttpClientZioBackend.stub.whenAnyRequest.thenRespondOk())
+          val client =
+            new ZioMetricsSttpClient(HttpClientZioBackend.stub.whenAnyRequest.thenRespondOk())
           val reqTags = requestLabels("HEAD", "N/A")
 
           for {

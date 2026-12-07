@@ -30,6 +30,50 @@ object ZIOMetricOpsSpec extends ZIOSpecDefault {
           )
         } yield assertTrue(state.value == 1.0)
       } +
+        test("separates the metric prefix with an underscore by default") {
+          val ops = ZIOMetricOps.make[Any, Nothing](
+            ZIOMetricOpsConfig.default.withMetricPrefix("default_sep")
+          )
+          val classified = Set(MetricLabel("classifier", "api"))
+
+          for {
+            _     <- ops.increaseActiveRequests(Some("api"))
+            state <- gauge("default_sep_active_requests", classified)
+          } yield assertTrue(state.value == 1.0)
+        } +
+        test("uses a custom metric prefix separator for every metric") {
+          val ops = ZIOMetricOps.make[Any, Nothing](
+            ZIOMetricOpsConfig.default
+              .withMetricPrefix("custom")
+              .withMetricPrefixSeparator(".")
+              .addLabels(staticLabels)
+              .withHistogramBoundaries(boundaries)
+          )
+          val classified    = labels("classifier" -> "api")
+          val requestLabels = labels("classifier" -> "api", "method" -> "GET", "status" -> "200")
+          val headersLabels = labels("classifier" -> "api", "method" -> "GET", "phase" -> "headers")
+          val abnormalLabels = labels("classifier" -> "api", "termination_type" -> "timeout")
+
+          for {
+            _ <- ops.increaseActiveRequests(Some("api"))
+            _ <- ops.recordHeadersTime(Method.GET, 500_000_000L, Some("api"))
+            _ <- ops.recordTotalTime(Method.GET, Status.Ok, 1_000_000_000L, Some("api"))
+            _ <- ops.recordAbnormalTermination(250_000_000L, TerminationType.Timeout, Some("api"))
+            active          <- gauge("custom.active_requests", classified)
+            requests        <- counter("custom.request_count", requestLabels)
+            headers         <- histogram("custom.response_latency", headersLabels)
+            abnormal        <- counter("custom.abnormal_count", abnormalLabels)
+            abnormalLatency <- histogram("custom.abnormal_latency", abnormalLabels)
+            underscored     <- gauge("custom_active_requests", classified)
+          } yield assertTrue(
+            active.value == 1.0,
+            requests.count == 1.0,
+            headers.count == 1L,
+            abnormal.count == 1.0,
+            abnormalLatency.count == 1L,
+            underscored.value == 0.0
+          )
+        } +
         test("tracks active requests by classifier") {
           val ops = make("active")
 
@@ -158,6 +202,7 @@ object ZIOMetricOpsSpec extends ZIOSpecDefault {
     ZIOMetricOps.make[Any, Nothing](
       ZIOMetricOpsConfig(
         metricPrefix = Some(prefix),
+        metricPrefixSeparator = "_",
         metricLabels = staticLabels,
         histogramBoundaries = boundaries
       )
